@@ -7,6 +7,10 @@ on:
         description: Run even if the current time slot was already completed
         type: boolean
         default: false
+      campaigns_only:
+        description: Run only the campaign collector
+        type: boolean
+        default: false
   schedule:
     - cron: '*/10 6-21 * * *'
       timezone: Europe/Paris
@@ -30,21 +34,23 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           FORCE_SCAN: ${{ inputs.force }}
+          CAMPAIGNS_ONLY: ${{ inputs.campaigns_only }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_SCAN" = "true" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
+            if [ "$CAMPAIGNS_ONLY" = "true" ]; then
+              echo "campaigns_only=true" >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
 
           local_hour="$(TZ=Europe/Paris date +%H)"
           local_minute="$(TZ=Europe/Paris date +%M)"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$((10#$local_minute % 10))" -ne 0 ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Outside the automatic time slot."
-            exit 0
-          fi
           if [ "$((10#$local_hour))" -ge 6 ] && [ "$((10#$local_hour))" -le 21 ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && { [ "$CAMPAIGNS_ONLY" = "true" ] || [ "$((10#$local_minute % 10))" -ne 0 ]; }; then
+              echo "campaigns_only=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "Outside the configured window."
@@ -82,9 +88,10 @@ jobs:
           CONFIG_F: ${{ secrets.CONFIG_F }}
           CONFIG_G: ${{ secrets.CONFIG_G }}
           STAGE_RADAR_FORCE_SCAN: ${{ inputs.force }}
+          STAGE_RADAR_CAMPAIGNS_ONLY: ${{ steps.window.outputs.campaigns_only }}
         run: bash .github/runtime.sh execute
 
       - name: Finalize
-        if: always() && steps.window.outputs.enabled == 'true'
+        if: always() && steps.window.outputs.enabled == 'true' && steps.window.outputs.campaigns_only != 'true'
         working-directory: source
         run: bash .github/runtime.sh finalize
