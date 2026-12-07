@@ -25,7 +25,7 @@ concurrency:
 jobs:
   execute:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
 
     steps:
       - name: Window
@@ -44,13 +44,11 @@ jobs:
             exit 0
           fi
 
-          # The external trigger starts runs a minute or two late, so the minute
-          # cannot select the scanner. main.py already skips a 10-minute slot it
-          # has completed; only an explicit input limits a run to campaigns.
           local_hour="$(TZ=Europe/Paris date +%H)"
+          local_minute="$(TZ=Europe/Paris date +%M)"
           if [ "$((10#$local_hour))" -ge 6 ] && [ "$((10#$local_hour))" -le 21 ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
-            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$CAMPAIGNS_ONLY" = "true" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && { [ "$CAMPAIGNS_ONLY" = "true" ] || [ "$((10#$local_minute % 10))" -ne 0 ]; }; then
               echo "campaigns_only=true" >> "$GITHUB_OUTPUT"
             fi
           else
