@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '*/10 6-21 * * *'
+    - cron: '5,20,35,50 6-21 * * *'
       timezone: Europe/Paris
 
 permissions:
@@ -45,10 +45,9 @@ jobs:
           fi
 
           local_hour="$(TZ=Europe/Paris date +%H)"
-          local_minute="$(TZ=Europe/Paris date +%M)"
           if [ "$((10#$local_hour))" -ge 6 ] && [ "$((10#$local_hour))" -le 21 ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
-            if [ "$EVENT_NAME" = "workflow_dispatch" ] && { [ "$CAMPAIGNS_ONLY" = "true" ] || [ "$((10#$local_minute % 10))" -ne 0 ]; }; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$CAMPAIGNS_ONLY" = "true" ]; then
               echo "campaigns_only=true" >> "$GITHUB_OUTPUT"
             fi
           else
